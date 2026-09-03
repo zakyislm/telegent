@@ -176,8 +176,8 @@ Capabilities describe ability. Permissions determine authorization.
 Only two states exist in MVP:
 
 ```text
-ONLINE
-OFFLINE
+Online
+Offline
 ```
 
 Heartbeat expiration changes an agent to `OFFLINE`.

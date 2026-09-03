@@ -1,0 +1,7 @@
+name = "telegent-frontend"
+main = ".open-next/worker.js"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+# When deploying, this will map to your custom domain
+# route = "your-domain.com/*"

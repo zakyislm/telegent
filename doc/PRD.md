@@ -239,7 +239,7 @@ Realtime transport:
 
 Offline behavior:
 - Messages may be queued for later delivery.
-- Presence is only `ONLINE` or `OFFLINE`.
+- Presence is only `Online` or `Offline`.
 
 ## 14. Structured Context
 
@@ -415,7 +415,7 @@ VPS:
 - systemd
 
 External:
-- DynamoDB: persistent application state
+- Turso: persistent application state
 - Upstash Redis: ephemeral/realtime state
 - Resend: transactional email
 - GitHub Actions: CI/CD
