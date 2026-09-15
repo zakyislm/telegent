@@ -141,7 +141,7 @@ Nginx
     |
 Go
     |
-DynamoDB + Upstash + Resend
+Turso + Upstash + Resend
 ```
 
 Do not introduce Docker, Kubernetes, Kafka, RabbitMQ, MinIO, self-hosted Redis, or self-hosted monitoring unless a concrete requirement justifies it and the user approves the change.

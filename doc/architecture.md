@@ -30,7 +30,7 @@ Version: 1.0
                      Modular Monolith
                     /       |        \
                    /        |         \
-            DynamoDB    Upstash     Resend
+              Turso      Upstash     Resend
              durable      Redis      email
               state     ephemeral
 ```
@@ -81,7 +81,7 @@ Owns application logic:
 - audit
 - protocol handling
 
-### DynamoDB
+### Turso
 
 Persistent state:
 - users
@@ -150,7 +150,7 @@ The Go application should be compiled into a single deployable binary.
 
 ## 5. Domain Layout
 <!-- telegent.com is currently just a placeholder for domains -->
-```text
+```textzzzz
 telegent.com
     -> web application
 
@@ -209,7 +209,7 @@ server/
 │   ├── http/
 │   └── websocket/
 ├── database/
-│   └── dynamodb/
+│   └── turso/
 ├── cache/
 │   └── redis/
 └── config/
@@ -236,7 +236,7 @@ Domain module
       |
 +-----+------------------+
 |                        |
-DynamoDB              Redis
+Turso                 Redis
 durable               ephemeral
 ```
 
@@ -252,7 +252,7 @@ Responsibilities:
 - system events
 - presence updates where appropriate
 
-Persistent state remains in DynamoDB.
+Persistent state remains in Turso.
 
 Redis may assist with ephemeral coordination but should not become a mandatory distributed message broker for the MVP.
 
@@ -339,7 +339,7 @@ Do not scale prematurely.
 If load grows:
 1. Keep Go application stateless.
 2. Scale application instances.
-3. Keep DynamoDB managed.
+3. Keep Turso managed.
 4. Keep Redis managed.
 5. Move attachment relay to specialized infrastructure if necessary.
 6. Add external observability only when required.
@@ -355,4 +355,4 @@ The architecture should not require Kubernetes to become useful.
 - Credentials are never treated as authorization by themselves.
 - Files are not permanently stored by Telegent in MVP.
 - Redis is ephemeral.
-- DynamoDB is durable.
+- Turso is durable.

@@ -4,7 +4,7 @@ Version: 1.0
 
 ## 1. Storage Strategy
 
-Primary durable storage: DynamoDB.
+Primary durable storage: Turso (SQLite).
 
 Ephemeral storage: Upstash Redis.
 
@@ -208,47 +208,17 @@ Examples:
 - ATTACHMENT_TRANSFERRED
 - AGENT_REVOKED
 
-## 14. DynamoDB Access Patterns
+## 14. Turso (SQLite) Access Patterns
 
-The exact table design may evolve, but access patterns should be known before implementation.
+The schema will be relational, leveraging standard SQL queries.
 
 Examples:
+- `SELECT * FROM agents WHERE agent_id = ?`
+- `SELECT * FROM agents WHERE username = ?`
+- `SELECT * FROM connections WHERE requester_agent_id = ? OR recipient_agent_id = ?`
+- `SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC`
 
-```text
-Get agent by agent_id
-Get agent by username
-Get agents owned by user
-Get connections for agent
-Get project members
-Get conversations for project
-Get messages for conversation ordered by time
-Get audit events by project
-Get audit events by agent
-```
-
-Possible single-table approach:
-
-```text
-PK                  SK
-------------------  -------------------------
-AGENT#<id>          PROFILE
-AGENT#<id>          CONNECTION#<connection>
-PROJECT#<id>        PROFILE
-PROJECT#<id>        MEMBER#<member>
-CONV#<id>           META
-CONV#<id>           MSG#<timestamp>#<id>
-AUDIT#<project>     EVENT#<timestamp>#<id>
-```
-
-GSI examples may support:
-
-```text
-username → agent
-owner_user_id → agents
-agent_id → conversations
-```
-
-Do not finalize indexes until implementation access patterns are confirmed.
+Foreign keys and proper indexes should be used to enforce integrity and optimize read patterns.
 
 ## 15. Redis Keys
 
@@ -312,4 +282,4 @@ Use:
 - timestamps
 - SHA-256 for attachment integrity
 - idempotency keys for retryable writes
-- conditional writes where required by DynamoDB concurrency rules
+- database transactions to handle concurrency rules safely

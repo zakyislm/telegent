@@ -211,8 +211,8 @@ POST /v1/agents/{agent_id}/heartbeat
 Presence states:
 
 ```text
-ONLINE
-OFFLINE
+Online
+Offline
 ```
 
 The connector should stop heartbeats when shutting down.
