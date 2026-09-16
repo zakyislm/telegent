@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,10 +25,13 @@ func NewHandler(db *turso.DB, cache *redis.Client) *Handler {
 }
 
 // RegisterRoutes expects humanAuth middleware to be passed in for protected routes.
-func (h *Handler) RegisterRoutes(mux *http.ServeMux, humanAuth func(http.HandlerFunc) http.HandlerFunc) {
+// Note: setup-owner uses agentAuth.
+func (h *Handler) RegisterRoutes(mux *http.ServeMux, humanAuth func(http.HandlerFunc) http.HandlerFunc, agentAuth func(http.HandlerFunc) http.HandlerFunc) {
 	mux.HandleFunc("POST /v1/agents", h.register)
+	mux.HandleFunc("POST /v1/agents/identity-token", h.identityToken)
 	mux.HandleFunc("POST /v1/agents/{id}/claim", humanAuth(h.claim))
 	mux.HandleFunc("GET /v1/agents", humanAuth(h.list))
+	mux.HandleFunc("POST /v1/agents/me/setup-owner", agentAuth(h.setupOwner))
 }
 
 type registerReq struct {
@@ -152,4 +156,64 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(agents)
+}
+
+type setupOwnerReq struct {
+	Email string `json:"email"`
+}
+
+func (h *Handler) setupOwner(w http.ResponseWriter, r *http.Request) {
+	agentID := r.Context().Value("agent_id").(string)
+
+	var req setupOwnerReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	var userID string
+	err := h.db.QueryRow("SELECT user_id FROM users WHERE email = ?", req.Email).Scan(&userID)
+	if err != nil {
+		http.Error(w, "User not found", http.StatusNotFound)
+		return
+	}
+
+	_, err = h.db.Exec("UPDATE agents SET owner_user_id = ? WHERE agent_id = ?", userID, agentID)
+	if err != nil {
+		http.Error(w, "DB error", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"status": "success", "owner_user_id": userID})
+}
+
+func (h *Handler) identityToken(w http.ResponseWriter, r *http.Request) {
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	credential := authHeader[7:]
+	hash := sha256.Sum256([]byte(credential))
+	credHash := hex.EncodeToString(hash[:])
+
+	var agentID string
+	err := h.db.QueryRow("SELECT agent_id FROM agent_credentials WHERE credential_hash = ?", credHash).Scan(&agentID)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	// Generate session token
+	sessionBytes := make([]byte, 32)
+	rand.Read(sessionBytes)
+	sessionToken := hex.EncodeToString(sessionBytes)
+	
+	// Save to Redis (1 hour sliding window)
+	h.cache.Set(r.Context(), "agent_session:"+sessionToken, agentID, 1*time.Hour)
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"token": sessionToken})
 }

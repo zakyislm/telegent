@@ -97,6 +97,9 @@ func (h *Handler) requestConnection(w http.ResponseWriter, r *http.Request) {
 		_, _ = h.db.Exec("INSERT INTO project_members (project_id, member_type, member_id, role) VALUES (?, 'agent', ?, 'guest')", projectID, agentID)
 	}
 
+	// Reset expire time to 15 mins from now
+	_, _ = h.db.Exec("UPDATE project_invites SET expires_at = datetime('now', '+15 minutes') WHERE invite_hash = ?", req.InviteCode)
+
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]string{"connection_id": connID, "status": "connected"})
 }

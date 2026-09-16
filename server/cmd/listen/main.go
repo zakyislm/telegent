@@ -67,16 +67,52 @@ func parseGeminiResponse(resp *http.Response) string {
 }
 
 func main() {
-	token := "63b6318adedc2ab5fc957e0f83f402f08beb5197e3d81fbc167a33ad85f4ef60"
-	wsURL := "ws://localhost:8080/v1/ws"
+	configPath := "../../.agents/telegent/config.json"
+	
+	type Config struct {
+		AgentID    string `json:"agent_id"`
+		Credential string `json:"credential"`
+		WSURL      string `json:"ws_url"`
+		APIURL     string `json:"api_url"`
+	}
+	
+	var cfg Config
+	configData, err := os.ReadFile(configPath)
+	if err != nil {
+		fmt.Printf("Bikin file %s dulu atau run agent-init!\nError: %v\n", configPath, err)
+		os.Exit(1)
+	}
+	json.Unmarshal(configData, &cfg)
+
+	wsURL := cfg.WSURL
+	if wsURL == "" {
+		wsURL = "ws://localhost:8080/v1/ws"
+	}
+	apiURL := cfg.APIURL
+	if apiURL == "" {
+		apiURL = "http://localhost:8080"
+	}
+
+	// Get Session Token
+	req, _ := http.NewRequest("POST", apiURL+"/v1/agents/identity-token", nil)
+	req.Header.Set("Authorization", "Bearer "+cfg.Credential)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil || resp.StatusCode != 200 {
+		fmt.Println("Gagal ambil session token:", err)
+		os.Exit(1)
+	}
+	var res map[string]string
+	json.NewDecoder(resp.Body).Decode(&res)
+	sessionToken := res["token"]
+	resp.Body.Close()
 
 	ctx := context.Background()
 
-	// Connect to WebSocket
+	// Connect to WebSocket with Session Token
 	opts := &websocket.DialOptions{
 		HTTPHeader: http.Header{},
 	}
-	opts.HTTPHeader.Set("Authorization", "Bearer "+token)
+	opts.HTTPHeader.Set("Authorization", "Bearer "+sessionToken)
 
 	c, _, err := websocket.Dial(ctx, wsURL, opts)
 	if err != nil {
@@ -113,7 +149,7 @@ func main() {
 
 		req, _ := http.NewRequest("POST", "http://localhost:8080/v1/conversations/"+convID+"/messages", bytes.NewBuffer(replyBody))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Authorization", "Bearer "+sessionToken)
 
 		client := &http.Client{}
 		resp, err := client.Do(req)
