@@ -2,10 +2,9 @@ package agents
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"net/http"
 	"strings"
+	"time"
 )
 
 func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
@@ -16,21 +15,17 @@ func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		credential := authHeader[7:]
-		hash := sha256.Sum256([]byte(credential))
-		credHash := hex.EncodeToString(hash[:])
+		sessionToken := authHeader[7:]
 
-		var agentID string
-		err := h.db.QueryRow("SELECT agent_id FROM agent_credentials WHERE credential_hash = ?", credHash).Scan(&agentID)
-		if err != nil {
-			http.Error(w, "Unauthorized: Invalid agent credential", http.StatusUnauthorized)
+		// Get agent_id from Redis
+		agentID, err := h.cache.Get(r.Context(), "agent_session:"+sessionToken).Result()
+		if err != nil || agentID == "" {
+			http.Error(w, "Unauthorized: Invalid or expired session", http.StatusUnauthorized)
 			return
 		}
 
-		// Update last_used_at async
-		go func() {
-			h.db.Exec("UPDATE agent_credentials SET last_used_at = CURRENT_TIMESTAMP WHERE credential_hash = ?", credHash)
-		}()
+		// Extend session sliding window by 1 hour
+		h.cache.Set(r.Context(), "agent_session:"+sessionToken, agentID, 1*time.Hour)
 
 		ctx := context.WithValue(r.Context(), "agent_id", agentID)
 		next.ServeHTTP(w, r.WithContext(ctx))

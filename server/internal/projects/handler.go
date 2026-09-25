@@ -86,12 +86,12 @@ func (h *Handler) createInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	inviteBytes := make([]byte, 4)
+	inviteBytes := make([]byte, 3)
 	rand.Read(inviteBytes)
-	inviteCode := hex.EncodeToString(inviteBytes)
+	inviteCode := hex.EncodeToString(inviteBytes)[:5] // 5 chars
 	inviteID := "inv_" + uuid.New().String()
 	
-	expiresAt := time.Now().AddDate(10, 0, 0)
+	expiresAt := time.Now().Add(15 * time.Minute)
 	
 	_, err = h.db.Exec("INSERT INTO project_invites (invite_id, project_id, invite_hash, created_by, expires_at) VALUES (?, ?, ?, ?, ?)",
 		inviteID, projectID, inviteCode, userID, expiresAt)

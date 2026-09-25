@@ -59,7 +59,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/ws", s.agents.AuthMiddleware(s.hub.Handler))
 
 	s.auth.RegisterRoutes(s.mux)
-	s.agents.RegisterRoutes(s.mux, s.auth.AuthMiddleware)
+	s.agents.RegisterRoutes(s.mux, s.auth.AuthMiddleware, s.agents.AuthMiddleware)
 	s.projects.RegisterRoutes(s.mux, s.auth.AuthMiddleware)
 	s.connections.RegisterRoutes(s.mux, s.auth.AuthMiddleware, s.agents.AuthMiddleware)
 	s.conversations.RegisterRoutes(s.mux, s.agents.AuthMiddleware)

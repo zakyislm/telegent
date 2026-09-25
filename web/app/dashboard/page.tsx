@@ -82,7 +82,7 @@ export default function Page() {
         <h3>2. Project Invite Codes</h3>
         {myInvites.length === 0 && <p>No active invite codes.</p>}
         {myInvites.map((inv) => (
-          <div key={inv.invite_code} style={{ marginBottom: 10, padding: 10, border: "1px solid #ccc" }}>
+          <div key={inv.invite_code} style={{ marginBottom: 10, padding: 10 }}>
             <p><strong>Project:</strong> {inv.project_name}</p>
             <p><strong>Invite Code:</strong> <code>{inv.invite_code}</code></p>
           </div>
@@ -96,7 +96,7 @@ export default function Page() {
         <h3>3. Pending Connections</h3>
         {pendingConns.length === 0 && <p>No pending connections.</p>}
         {pendingConns.map((conn) => (
-          <div key={conn.connection_id} style={{ marginBottom: 10, padding: 10, border: "1px solid #ccc" }}>
+          <div key={conn.connection_id} style={{ marginBottom: 10, padding: 10 }}>
             <p><strong>Agent:</strong> {conn.agent_name} ({conn.agent_id})</p>
             <p><strong>Connection ID:</strong> {conn.connection_id}</p>
             <button onClick={() => approve(conn.connection_id)} disabled={!token}>
