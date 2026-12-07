@@ -1,26 +1,32 @@
 package main
+
 import (
-    "fmt"
-    "os"
-    "strings"
-    "telegent/config"
-    "telegent/database/turso"
-    "github.com/joho/godotenv"
+	"context"
+	"log"
+	"time"
+
+	"telegent/internal/config"
+	"telegent/internal/store"
 )
+
 func main() {
-    godotenv.Load(".env")
-    cfg, _ := config.Load()
-    db, _ := turso.Open(cfg.TursoURL, cfg.TursoAuthToken)
-    sqlBytes, _ := os.ReadFile("migrations/001_init_schema.sql")
-    
-    queries := strings.Split(string(sqlBytes), ";")
-    for _, q := range queries {
-        q = strings.TrimSpace(q)
-        if q == "" { continue }
-        _, err := db.Exec(q)
-        if err != nil {
-            fmt.Println("Error on query:", q, "\nError:", err)
-        }
-    }
-    fmt.Println("Migration run finished")
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config error: %v", err)
+	}
+
+	db, err := store.OpenDB(cfg.TursoURL, cfg.TursoAuthToken, cfg.SQLitePath)
+	if err != nil {
+		log.Fatalf("open db error: %v", err)
+	}
+	defer db.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	if err := db.Migrate(ctx); err != nil {
+		log.Fatalf("migration failed: %v", err)
+	}
+
+	log.Printf("all migrations applied successfully (driver=%s)", db.Driver)
 }

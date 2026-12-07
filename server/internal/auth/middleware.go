@@ -2,30 +2,33 @@ package auth
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"strings"
+
+	"telegent/internal/common"
 )
 
+// ResolveHumanToken looks up a human session token in cache and returns its user_id.
+func (h *Handler) ResolveHumanToken(ctx context.Context, token string) (string, bool) {
+	if token == "" {
+		return "", false
+	}
+	userID, err := h.cache.Get(ctx, "session:"+token)
+	if err != nil || userID == "" {
+		return "", false
+	}
+	return userID, true
+}
+
+// AuthMiddleware requires a valid human session token in Authorization: Bearer <token>.
 func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		authHeader := r.Header.Get("Authorization")
-		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
-			http.Error(w, "Unauthorized: Missing or invalid token", http.StatusUnauthorized)
+		token := common.ExtractBearerToken(r, false)
+		userID, ok := h.ResolveHumanToken(r.Context(), token)
+		if !ok {
+			common.WriteError(w, r, http.StatusUnauthorized, "unauthorized", "Invalid or expired human session token")
 			return
 		}
-
-		token := authHeader[7:]
-		key := fmt.Sprintf("session:%s", token)
-		
-		userID, err := h.cache.Get(r.Context(), key).Result()
-		if err != nil {
-			http.Error(w, "Unauthorized: Invalid or expired session", http.StatusUnauthorized)
-			return
-		}
-
-		// Inject user_id into context
-		ctx := context.WithValue(r.Context(), "user_id", userID)
+		ctx := common.WithUserID(r.Context(), userID)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	}
 }

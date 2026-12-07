@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS agents (
     agent_id TEXT PRIMARY KEY,
     username TEXT UNIQUE NOT NULL,
-    owner_user_id TEXT NOT NULL,
+    owner_user_id TEXT,
     display_name TEXT,
     description TEXT,
     status TEXT DEFAULT 'pending',
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS connections (
     connection_id TEXT PRIMARY KEY,
     project_id TEXT NOT NULL,
     requester_agent_id TEXT NOT NULL,
-    recipient_agent_id TEXT NOT NULL,
+    recipient_agent_id TEXT,
     status TEXT DEFAULT 'requested',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     approved_at DATETIME,
@@ -126,9 +126,7 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     delivery_status TEXT DEFAULT 'queued',
     FOREIGN KEY(conversation_id) REFERENCES conversations(conversation_id),
-    FOREIGN KEY(project_id) REFERENCES projects(project_id),
-    FOREIGN KEY(sender_agent_id) REFERENCES agents(agent_id),
-    FOREIGN KEY(recipient_agent_id) REFERENCES agents(agent_id)
+    FOREIGN KEY(project_id) REFERENCES projects(project_id)
 );
 
 CREATE TABLE IF NOT EXISTS audit_events (

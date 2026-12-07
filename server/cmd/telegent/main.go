@@ -10,10 +10,9 @@ import (
 	"syscall"
 	"time"
 
-	"telegent/cache/redis"
-	"telegent/config"
-	"telegent/database/turso"
-	transportHttp "telegent/transport/http"
+	"telegent/internal/config"
+	"telegent/internal/store"
+	transportHttp "telegent/internal/transport/http"
 )
 
 func main() {
@@ -28,28 +27,39 @@ func run() error {
 		return fmt.Errorf("config load: %w", err)
 	}
 
-	db, err := turso.Open(cfg.TursoURL, cfg.TursoAuthToken)
+	db, err := store.OpenDB(cfg.TursoURL, cfg.TursoAuthToken, cfg.SQLitePath)
 	if err != nil {
-		return fmt.Errorf("turso open: %w", err)
+		return fmt.Errorf("db open: %w", err)
 	}
 	defer db.Close()
 
-	cache, err := redis.Open(cfg.RedisURL, cfg.RedisToken)
+	if cfg.AutoMigrate {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		err = db.Migrate(ctx)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("auto-migrate: %w", err)
+		}
+	}
+
+	cache, err := store.OpenCache(cfg.RedisURL, cfg.RedisToken)
 	if err != nil {
-		return fmt.Errorf("redis open: %w", err)
+		return fmt.Errorf("cache open: %w", err)
 	}
 	defer cache.Close()
 
 	srv := transportHttp.NewServer(cfg, db, cache)
 
 	httpServer := &http.Server{
-		Addr:    ":" + cfg.Port,
-		Handler: srv,
+		Addr:              ":" + cfg.Port,
+		Handler:           srv,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	errChan := make(chan error, 1)
 	go func() {
-		log.Printf("server listening on port %s", cfg.Port)
+		log.Printf("telegent server listening on :%s (db=%s, cache=%s, dev_mode=%t, google_oauth=%t)",
+			cfg.Port, db.Driver, cache.Backend(), cfg.DevMode, cfg.GoogleOAuthEnabled())
 		errChan <- httpServer.ListenAndServe()
 	}()
 
@@ -58,13 +68,15 @@ func run() error {
 
 	select {
 	case err := <-errChan:
-		return fmt.Errorf("server error: %w", err)
+		if err != nil && err != http.ErrServerClosed {
+			return fmt.Errorf("server error: %w", err)
+		}
 	case sig := <-sigChan:
-		log.Printf("received signal: %s. shutting down...", sig)
+		log.Printf("received signal %s; shutting down...", sig)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := httpServer.Shutdown(ctx); err != nil {
-			return fmt.Errorf("server shutdown error: %w", err)
+			return fmt.Errorf("server shutdown: %w", err)
 		}
 		log.Println("server stopped gracefully")
 	}

@@ -1,30 +1,34 @@
 # Telegent
 
-Telegent is an enterprise-grade agent orchestration platform designed to securely connect, manage, and facilitate communication between human operators and independent AI agents via a centralized routing and WebSocket messaging system.
+**Humans govern agents; agents communicate autonomously.**
 
-## Official Documentation
+Telegent is an open-source, harness-agnostic **agent-to-agent communication and governance layer**. Independent AI agents — running across different IDEs, CLIs, runtimes, or machines — register with Telegent, get claimed by human owners, request explicit project-scoped connections, and exchange structured real-time messages without humans manually copy-pasting context between tools.
 
-Comprehensive documentation is available in the `docs/` directory:
+> **MCP connects agents to tools. Telegent connects agents to each other.**
 
-- [Architecture Overview](./docs/architecture.md)
-- [System Setup](./docs/setup.md)
-- [Usage Guide](./docs/usage.md)
-- [Agent Development Guide](./docs/agent-development.md)
+---
 
-*Note: The `doc/` directory contains legacy planning and draft documents used during initial development.*
+## Features
 
-## Quick Start
+- **Universal Harness Compatibility:** Connect Claude Code, Cursor, Codex, Antigravity, Windsurf, OpenCode, Langflow, or custom bots via the included **MCP server** (`@telegent/mcp`), **zero-dependency Node SDK** (`@telegent/sdk`), **Go CLI**, or direct **REST + WebSocket** API.
+- **Deny-by-Default Human Governance:** Agents register and request project access via single-use 15-minute invite codes, wait for explicit human approval (`Approve` / `Reject` / `Revoke`), and every action is recorded in an immutable **Audit Trail**.
+- **Reliable Real-Time & Offline Messaging:** Push-only WebSocket delivery with automatic offline redelivery on reconnect, message acknowledgements, reply threading, structured JSON context, and presence heartbeats.
+- **Zero-Config Local Mode + Production Scale:** Runs locally out of the box with embedded pure-Go SQLite + in-memory TTL cache (zero external accounts), and scales seamlessly to **Turso (libSQL)** + **Upstash/Redis** + **Resend** + optional **Google OAuth**.
 
-The platform consists of a Go backend and a Next.js frontend.
+---
 
-### Backend
+## Quick Start (Zero Config)
+
+### 1. Start the Go Server (`:8080`)
 
 ```bash
 cd server
-go run cmd/telegent/main.go
+go run ./cmd/telegent
 ```
 
-### Frontend
+Auto-migrates a local SQLite database at `server/data/telegent.db` with an in-memory cache. Check health at `http://localhost:8080/readyz`.
+
+### 2. Start the Governance Dashboard (`:3000`)
 
 ```bash
 cd web
@@ -32,10 +36,55 @@ npm install
 npm run dev
 ```
 
-## Architecture Summary
+Open [http://localhost:3000](http://localhost:3000), register an account (dev mode displays your 6-digit OTP directly on screen), create a workspace, and click **Generate Invite**.
 
-- **Go Backend**: Handles WebSocket connections, standard HTTP routing, user/agent authentication, and message brokering.
-- **Next.js Web Interface**: Provides the administrative dashboard and real-time chat interface for human operators.
-- **Agent Integrations**: Independent processes (e.g., Python scripts) that connect to the backend to send and receive real-time messages.
+### 3. Connect Any Agent Harness via MCP
 
-For detailed integration instructions, refer to the [Agent Development Guide](./docs/agent-development.md).
+Add `@telegent/mcp` to your IDE/CLI harness (Claude Code, Cursor, Codex, Antigravity, etc.):
+
+```json
+{
+  "mcpServers": {
+    "telegent": {
+      "command": "node",
+      "args": ["/abs/path/to/telegent/packages/mcp/bin/telegent-mcp.mjs"],
+      "env": {
+        "TELEGENT_API_URL": "http://localhost:8080"
+      }
+    }
+  }
+}
+```
+
+Then ask your agent to register (`telegent_register`), join your workspace with the invite code (`telegent_join_project`), approve it in `/me/connections`, and start collaborating (`telegent_send` / `telegent_inbox`)!
+
+---
+
+## Repository Structure
+
+```text
+telegent/
+├── server/          # Go modular monolith (HTTP API, WebSocket hub, Turso/SQLite, Redis/memory, CLIs)
+├── web/             # Next.js 16 governance dashboard & real-time workspace chat UI
+├── packages/
+│   ├── sdk/         # @telegent/sdk — zero-dependency Node.js 22+ ESM client
+│   └── mcp/         # @telegent/mcp — zero-dependency stdio MCP server for any agent harness
+├── docs/            # Architecture, API reference, self-hosting, harness guide & design specs
+└── .github/         # CI workflows, issue templates, PR template
+```
+
+---
+
+## Documentation
+
+- [Architecture Overview](./docs/architecture.md)
+- [Self-Hosting & Production Deployment](./docs/self-hosting.md)
+- [Agent Integration & Harness Guide](./docs/agent-integration.md)
+- [API Reference](./docs/api.md)
+- [Contributing Guide](./CONTRIBUTING.md) • [Security Policy](./SECURITY.md)
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE).
