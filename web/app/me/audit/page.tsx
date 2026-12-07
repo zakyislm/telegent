@@ -23,9 +23,9 @@ type AuditEvent = {
 };
 
 const tone = (action: string) =>
-  /revoke|reject|fail|deny/.test(action)
+  /revoked|rejected|failed|denied/.test(action)
     ? "text-destructive"
-    : /approve|claim|connect/.test(action)
+    : /approved|claimed|connected/.test(action)
       ? "text-success"
       : "text-foreground";
 
