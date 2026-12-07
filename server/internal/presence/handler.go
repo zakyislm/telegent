@@ -1,52 +1,63 @@
 package presence
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
 
-	"telegent/cache/redis"
+	"telegent/internal/common"
+	"telegent/internal/store"
 )
 
 type Handler struct {
-	cache *redis.Client
+	cache store.Cache
 }
 
-func NewHandler(cache *redis.Client) *Handler {
+func NewHandler(cache store.Cache) *Handler {
 	return &Handler{cache: cache}
 }
 
-// RegisterRoutes expects agentAuth
-func (h *Handler) RegisterRoutes(mux *http.ServeMux, agentAuth func(http.HandlerFunc) http.HandlerFunc) {
+func (h *Handler) RegisterRoutes(
+	mux *http.ServeMux,
+	agentAuth func(http.HandlerFunc) http.HandlerFunc,
+	dualAuth func(http.HandlerFunc) http.HandlerFunc,
+) {
 	mux.HandleFunc("POST /v1/agents/{id}/heartbeat", agentAuth(h.heartbeat))
-	mux.HandleFunc("GET /v1/agents/{id}/presence", h.getPresence) // Public or requires auth? Let's leave open for MVP.
+	mux.HandleFunc("GET /v1/agents/{id}/presence", dualAuth(h.getPresence))
 }
 
 func (h *Handler) heartbeat(w http.ResponseWriter, r *http.Request) {
 	agentID := r.PathValue("id")
-	// Verify agentID matches auth context
-	authAgent := r.Context().Value("agent_id").(string)
-	if agentID != authAgent {
-		http.Error(w, "Cannot heartbeat for another agent", http.StatusForbidden)
+	authAgent, ok := common.AgentIDFromContext(r.Context())
+	if !ok || agentID != authAgent {
+		common.WriteError(w, r, http.StatusForbidden, "forbidden", "Cannot send heartbeat for another agent")
 		return
 	}
 
 	key := fmt.Sprintf("presence:%s", agentID)
-	h.cache.Set(r.Context(), key, "online", 60*time.Second)
+	if err := h.cache.Set(r.Context(), key, "online", 60*time.Second); err != nil {
+		common.WriteError(w, r, http.StatusInternalServerError, "cache_error", "Failed to update presence")
+		return
+	}
 
-	w.WriteHeader(http.StatusOK)
+	common.WriteJSON(w, http.StatusOK, map[string]any{
+		"agent_id": agentID,
+		"status":   "online",
+		"ttl":      60,
+	})
 }
 
 func (h *Handler) getPresence(w http.ResponseWriter, r *http.Request) {
 	agentID := r.PathValue("id")
 	key := fmt.Sprintf("presence:%s", agentID)
-	
+
 	status := "offline"
-	val, err := h.cache.Get(r.Context(), key).Result()
-	if err == nil && val == "online" {
+	if val, err := h.cache.Get(r.Context(), key); err == nil && val == "online" {
 		status = "online"
 	}
 
-	json.NewEncoder(w).Encode(map[string]string{"agent_id": agentID, "status": status})
+	common.WriteJSON(w, http.StatusOK, map[string]string{
+		"agent_id": agentID,
+		"status":   status,
+	})
 }

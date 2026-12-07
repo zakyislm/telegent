@@ -1,22 +1,32 @@
-# Go
-server/vendor/
-server/*.exe
+# Environments & secrets
+.env
+.env.*
+!.env.example
+!*.env.example
+.agents/
+
+# Local databases & runtime data
+*.db
+*.db-shm
+*.db-wal
+server/data/
+logs/
+
+# Go build artifacts
+server/bin/
 server/telegent
+server/*.exe
 
 # Node / Next.js
-web/node_modules/
+node_modules/
 web/.next/
-web/out/
 web/.open-next/
+web/out/
+packages/**/.tmp-*
 
-# Secrets
-.env
-*.env
-*.env.*
-!*.env.example
-!*.env.local.example
-
-# Editor
-.vscode/settings.json
+# IDE & tooling
+.DS_Store
 .vscode/
 .idea/
+.codegraph/
+*.log
