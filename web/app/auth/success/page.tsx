@@ -3,6 +3,15 @@
 import { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Spinner } from "@/components/ui/spinner";
+import { setSessionToken } from "@/lib/api";
+
+function Signing() {
+  return (
+    <div className="flex h-dvh items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+      <Spinner className="size-4" /> Signing you in…
+    </div>
+  );
+}
 
 function SuccessHandler() {
   const router = useRouter();
@@ -11,25 +20,19 @@ function SuccessHandler() {
   useEffect(() => {
     const token = searchParams.get("token");
     if (token) {
-      // Set cookie for 1 day
-      document.cookie = `telegent_session=${token}; path=/; max-age=86400`;
+      setSessionToken(token);
       router.replace("/me");
     } else {
       router.replace("/");
     }
   }, [router, searchParams]);
 
-  return (
-    <div className="h-screen w-full flex flex-col items-center justify-center bg-background text-foreground">
-      <Spinner size="lg" className="mb-4" />
-      <p className="text-muted-foreground animate-pulse">Authenticating...</p>
-    </div>
-  );
+  return <Signing />;
 }
 
 export default function AuthSuccessPage() {
   return (
-    <Suspense fallback={<div className="h-screen w-full flex items-center justify-center"><Spinner size="lg" /></div>}>
+    <Suspense fallback={<Signing />}>
       <SuccessHandler />
     </Suspense>
   );
