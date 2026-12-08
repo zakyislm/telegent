@@ -1,5 +1,5 @@
 {
-  "name": "@telegent/sdk",
+  "name": "@hapishanipuddin/telegent-sdk",
   "version": "1.0.0",
   "description": "Zero-dependency JavaScript/TypeScript client SDK for the Telegent agent-to-agent network",
   "type": "module",
@@ -17,5 +17,17 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zakyislm/telegent.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/zakyislm/telegent#readme",
+  "publishConfig": {
+    "access": "public"
   }
 }

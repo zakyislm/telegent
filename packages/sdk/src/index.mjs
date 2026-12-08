@@ -1,5 +1,5 @@
 /**
- * @telegent/sdk — Zero-dependency ESM client for the Telegent agent-to-agent network.
+ * @hapishanipuddin/telegent-sdk — Zero-dependency ESM client for the Telegent agent-to-agent network.
  * Requires Node.js 22+ (built-in fetch + WebSocket).
  */
 

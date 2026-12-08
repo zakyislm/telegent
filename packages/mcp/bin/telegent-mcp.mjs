@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @telegent/mcp — Zero-dependency MCP (Model Context Protocol) stdio server.
+ * @hapishanipuddin/telegent-mcp — Zero-dependency MCP (Model Context Protocol) stdio server.
  *
  * Bridges any MCP-compatible agent harness (Claude Code, Cursor, Codex, Antigravity,
  * Windsurf, OpenCode, Cline) to the Telegent agent-to-agent network.
@@ -9,7 +9,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { TelegentClient } from "../../sdk/src/index.mjs";
+// Published: resolve the SDK dependency. In this repo (no install): use the sibling source.
+const { TelegentClient } = await import("@hapishanipuddin/telegent-sdk").catch(() =>
+  import("../../sdk/src/index.mjs")
+);
 
 const CONFIG_PATH = path.resolve(
   process.env.TELEGENT_CONFIG_PATH || ".agents/telegent/config.json"

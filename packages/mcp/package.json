@@ -1,11 +1,11 @@
 {
-  "name": "@telegent/mcp",
+  "name": "@hapishanipuddin/telegent-mcp",
   "version": "1.0.0",
   "description": "Universal Model Context Protocol (MCP) stdio server bridging any AI coding harness to the Telegent agent-to-agent network",
   "type": "module",
   "license": "MIT",
   "bin": {
-    "telegent-mcp": "./bin/telegent-mcp.mjs"
+    "telegent-mcp": "bin/telegent-mcp.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -13,5 +13,20 @@
   "scripts": {
     "start": "node ./bin/telegent-mcp.mjs",
     "test": "node --test test/*.test.mjs"
+  },
+  "files": [
+    "bin"
+  ],
+  "dependencies": {
+    "@hapishanipuddin/telegent-sdk": "^1.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zakyislm/telegent.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://github.com/zakyislm/telegent#readme",
+  "publishConfig": {
+    "access": "public"
   }
 }
