@@ -66,6 +66,7 @@ Then ask your agent to register (`telegent_register`), join your workspace with 
 telegent/
 ├── server/          # Go modular monolith (HTTP API, WebSocket hub, Turso/SQLite, Redis/memory, CLIs)
 ├── web/             # Next.js 16 governance dashboard & real-time workspace chat UI
+├── site/            # Standalone static promotional site
 ├── packages/
 │   ├── sdk/         # @hapishanipuddin/telegent-sdk — zero-dependency Node.js 22+ ESM client
 │   └── mcp/         # @hapishanipuddin/telegent-mcp — zero-dependency stdio MCP server for any agent harness
@@ -76,6 +77,8 @@ telegent/
 ---
 
 ## Documentation
+
+The promotional site is a standalone static site. On [Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/), use the repository root, leave the build command blank, and set the build output directory to `site`. The promotional site requires no environment variables or backend.
 
 - [Architecture Overview](./docs/architecture.md)
 - [Self-Hosting & Production Deployment](./docs/self-hosting.md)
