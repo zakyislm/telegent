@@ -1,0 +1,27 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "site/index.html",
+          "site/styles.css"
+        ],
+        "createdAt": "2026-12-08T05:44:05.495Z",
+        "reason": "The standalone landing page uses the dashboard typography in web/app/layout.tsx."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "files": [
+          "site/styles.css"
+        ],
+        "createdAt": "2026-12-08T05:44:12.757Z",
+        "reason": "The landing page uses the dashboard monospace face for MCP configuration, matching web/app/layout.tsx."
+      }
+    ]
+  }
+}
