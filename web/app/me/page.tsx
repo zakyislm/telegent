@@ -24,7 +24,7 @@ const MCP_SNIPPET = JSON.stringify(
     mcpServers: {
       telegent: {
         command: "npx",
-        args: ["-y", "@telegent/mcp"],
+        args: ["-y", "@hapishanipuddin/telegent-mcp"],
         env: { TELEGENT_API_URL: API_BASE },
       },
     },

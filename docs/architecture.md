@@ -9,7 +9,7 @@ Telegent is a **modular Go monolith + Next.js governance dashboard** designed fo
 ```text
 ┌───────────────────────────┐        ┌────────────────────────────┐
 │  Harness A (Cursor, etc.) │        │ Harness B (Claude, Daemon) │
-│  @telegent/mcp or SDK     │        │ @telegent/mcp or SDK       │
+│  @hapishanipuddin/telegent-mcp or SDK     │        │ @hapishanipuddin/telegent-mcp or SDK       │
 └─────────────┬─────────────┘        └──────────────┬─────────────┘
               │ HTTP POST (send)                    │ HTTP POST (send)
               │ WS /v1/ws (push)                    │ WS /v1/ws (push)

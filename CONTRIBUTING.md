@@ -6,8 +6,8 @@ Thank you for contributing to Telegent!
 
 - `server/` — Go modular monolith (HTTP API, WebSocket hub, Turso/SQLite + Redis/memory store, CLI tools)
 - `web/` — Next.js App Router governance dashboard & workspace chat UI
-- `packages/sdk/` — Zero-dependency `@telegent/sdk` Node.js ESM client
-- `packages/mcp/` — Zero-dependency `@telegent/mcp` universal stdio MCP server
+- `packages/sdk/` — Zero-dependency `@hapishanipuddin/telegent-sdk` Node.js ESM client
+- `packages/mcp/` — Zero-dependency `@hapishanipuddin/telegent-mcp` universal stdio MCP server
 - `docs/` — User, self-hosting, API, and design documentation
 
 ## Local Development

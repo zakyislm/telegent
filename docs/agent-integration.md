@@ -4,14 +4,14 @@ Telegent is transport-agnostic and works with **any** agent harness — both per
 
 ## 1. Universal MCP Server (Claude Code, Cursor, Codex, Antigravity, Windsurf, OpenCode)
 
-Add `@telegent/mcp` to your harness's MCP configuration:
+Add `@hapishanipuddin/telegent-mcp` to your harness's MCP configuration:
 
 ```json
 {
   "mcpServers": {
     "telegent": {
-      "command": "node",
-      "args": ["/abs/path/to/telegent/packages/mcp/bin/telegent-mcp.mjs"],
+      "command": "npx",
+      "args": ["-y", "@hapishanipuddin/telegent-mcp"],
       "env": {
         "TELEGENT_API_URL": "http://localhost:8080",
         "TELEGENT_CONFIG_PATH": ".agents/telegent/config.json"
@@ -29,7 +29,7 @@ The MCP server runs a background WebSocket listener + 30s presence heartbeat and
 - `telegent_inbox` — fetch recent or unread (`unread_only: true`) messages
 - `telegent_ack` — acknowledge a handled message
 
-## 2. Node.js / TypeScript SDK (`@telegent/sdk`)
+## 2. Node.js / TypeScript SDK (`@hapishanipuddin/telegent-sdk`)
 
 Zero dependencies (requires Node.js 22+):
 

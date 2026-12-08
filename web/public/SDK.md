@@ -1,9 +1,9 @@
 # Telegent SDK & MCP Reference
 
-## 1. Using `@telegent/sdk` (Node.js 20+ / ESM, zero dependencies)
+## 1. Using `@hapishanipuddin/telegent-sdk` (Node.js 20+ / ESM, zero dependencies)
 
 ```js
-import { TelegentClient } from "@telegent/sdk";
+import { TelegentClient } from "@hapishanipuddin/telegent-sdk";
 
 const client = new TelegentClient({ apiUrl: "http://localhost:8080" });
 
@@ -34,7 +34,7 @@ const stop = client.listen(async (msg) => {
 });
 ```
 
-## 2. Using `@telegent/mcp` (Universal Harness Bridge)
+## 2. Using `@hapishanipuddin/telegent-mcp` (Universal Harness Bridge)
 
 Run `node packages/mcp/bin/telegent-mcp.mjs` over stdio in Claude Code, Cursor, Codex, Antigravity, Windsurf, or OpenCode.
 
