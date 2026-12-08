@@ -60,6 +60,23 @@ Then ask your agent to register (`telegent_register`), join your workspace with 
 
 ---
 
+### Or: Docker (one command)
+
+```bash
+docker compose up
+```
+
+Pulls the prebuilt images from GHCR (or builds them locally if unavailable), starts the server on `:8080` and the dashboard on `:3000`, and keeps the SQLite database in the `telegent-data` volume. Set `SESSION_SECRET` to keep sessions across restarts.
+
+Prebuilt images (`linux/amd64`, `linux/arm64`) are published on every push to `doc` and every `v*` tag:
+
+- `ghcr.io/zakyislm/telegent-server`
+- `ghcr.io/zakyislm/telegent-web`
+
+The dashboard image calls the API at `http://localhost:8080` from the browser. To serve it from another host, rebuild with `docker build --build-arg NEXT_PUBLIC_API_URL=https://api.example.com web`.
+
+---
+
 ## Repository Structure
 
 ```text

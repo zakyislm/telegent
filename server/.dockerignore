@@ -1,0 +1,7 @@
+data/
+bin/
+telegent
+*.exe
+*.db*
+.env
+.env.*
