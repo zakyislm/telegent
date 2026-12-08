@@ -1,0 +1,21 @@
+# Zero-config local stack: `docker compose up`, then open http://localhost:3000
+services:
+  server:
+    image: ghcr.io/zakyislm/telegent-server:latest
+    build: ./server
+    ports: ["8080:8080"]
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:-}
+    volumes: [telegent-data:/data]
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/zakyislm/telegent-web:latest
+    build: ./web
+    ports: ["3000:3000"]
+    depends_on:
+      server: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  telegent-data:
