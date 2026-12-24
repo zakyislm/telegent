@@ -1,381 +1,485 @@
-const copyButton = document.querySelector("#copy-config");
-const config = document.querySelector("#mcp-config");
-const copyStatus = document.querySelector("#copy-status");
+const $ = (selector, root = document) => root.querySelector(selector);
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-copyButton.hidden = false;
-let copyTimer;
-copyButton.addEventListener("click", async () => {
-  clearTimeout(copyTimer);
-  try {
-    await navigator.clipboard.writeText(config.textContent);
-    copyStatus.textContent = "Copied";
-  } catch {
-    const range = document.createRange();
-    range.selectNodeContents(config);
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    copyStatus.textContent = "JSON selected for copying";
+/* Entrances: hidden states only exist once this script runs, so nothing stays hidden without it. */
+
+for (const heading of document.querySelectorAll("[data-words]")) {
+  heading.replaceChildren(...heading.textContent.trim().split(/\s+/).flatMap((text, index) => {
+    const word = document.createElement("span");
+    word.className = "word";
+    word.style.setProperty("--w", index);
+    word.textContent = text;
+    return [word, " "];
+  }));
+}
+
+const entrances = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    target.dataset.in = "";
+    entrances.unobserve(target);
   }
-  copyTimer = setTimeout(() => {
-    copyStatus.textContent = "";
-  }, 2400);
+}, { rootMargin: "100000px 0px -12% 0px" }); // anything already scrolled past counts as seen
+document.querySelectorAll("[data-words], [data-reveal]").forEach((element) => entrances.observe(element));
+document.documentElement.classList.add("js");
+
+/* Step animations: only run on screen, with one button to stop them all. */
+
+const films = [...document.querySelectorAll(".film")];
+const filmsToggle = $("#films-toggle");
+const filmsInView = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) target.toggleAttribute("data-running", isIntersecting);
+}, { threshold: 0.35 });
+films.forEach((film) => filmsInView.observe(film));
+filmsToggle.hidden = false;
+filmsToggle.addEventListener("click", () => {
+  const paused = $(".steps").toggleAttribute("data-paused");
+  filmsToggle.textContent = paused ? "Play animations" : "Pause animations";
 });
 
-const handoffs = {
+/* Tabs and copy buttons, built from the plain stacked blocks in the HTML. */
+
+function selectTab(tabs, next, focus) {
+  tabs.forEach((tab) => {
+    const active = tab === next;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+  });
+  if (focus) next.focus();
+}
+
+document.querySelectorAll(".tabs").forEach((group, groupIndex) => {
+  const panels = [...group.children];
+  const bar = document.createElement("div");
+  const list = document.createElement("div");
+  const copy = document.createElement("button");
+  bar.className = "tab-bar";
+  list.className = "tab-list";
+  copy.type = "button";
+  copy.className = "copy";
+  copy.textContent = "Copy";
+  copy.setAttribute("aria-live", "polite");
+  bar.append(list, copy);
+  group.prepend(bar);
+
+  if (panels.length === 1) {
+    list.textContent = panels[0].dataset.tab;
+  } else {
+    list.setAttribute("role", "tablist");
+    list.setAttribute("aria-label", group.dataset.label);
+    const tabs = panels.map((panel, index) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.id = `tab-${groupIndex}-${index}`;
+      tab.textContent = panel.dataset.tab;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", `panel-${groupIndex}-${index}`);
+      panel.id = `panel-${groupIndex}-${index}`;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      return tab;
+    });
+    list.append(...tabs);
+    selectTab(tabs, tabs[0]);
+    list.addEventListener("click", (event) => {
+      const tab = event.target.closest("[role=tab]");
+      if (tab) selectTab(tabs, tab);
+    });
+    list.addEventListener("keydown", (event) => {
+      const current = tabs.indexOf(document.activeElement);
+      const next = {
+        ArrowRight: (current + 1) % tabs.length,
+        ArrowLeft: (current - 1 + tabs.length) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      selectTab(tabs, tabs[next], true);
+    });
+  }
+
+  let resetTimer;
+  copy.addEventListener("click", async () => {
+    const code = $("code", panels.find((panel) => !panel.hidden));
+    clearTimeout(resetTimer);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copy.textContent = "Copied";
+    } catch {
+      getSelection().selectAllChildren(code);
+      copy.textContent = "Selected";
+    }
+    resetTimer = setTimeout(() => { copy.textContent = "Copy"; }, 2000);
+  });
+});
+
+/* Handoff demo. `side` is a note in one window; `from` is a message that crosses the gate. */
+
+const api = { name: "API agent", tool: "Claude Code", icon: "./icons/claude-code.svg" };
+const qa = { name: "QA agent", tool: "Codex", icon: "./icons/codex.svg", ink: true };
+const docs = { name: "Docs agent", tool: "Claude Code", icon: "./icons/claude-code.svg" };
+
+const scenes = {
   contract: {
-    title: "Check the API contract",
-    description: "The frontend agent needs the API contract to verify the release list.",
-    peer: { name: "API agent", initials: "API", client: "Claude Code" },
-    task: "Check whether the release list can ship against GET /v1/releases.",
-    start: "Start release check",
-    before: [
-      [480, "Frontend agent", "Finding", "The UI expects releasedAt. I need the API contract to verify it."],
-      [350, "API agent", "Access request", "Requested access to the release workspace."],
+    peer: api,
+    presence: "Pending",
+    gate: ["closed", "API agent is not in this workspace"],
+    steps: [
+      { task: "Check whether the release list can ship against GET /v1/releases." },
+      { side: "left", label: "Finding", text: "The UI expects releasedAt. I need the API contract to verify it." },
+      { ask: "API agent wants to join", yes: "Approve", no: "Reject", allowed: "You approved API agent" },
+      { from: "left", type: "request", text: "Which date field does GET /v1/releases return? What comes back when there are none?" },
+      { from: "right", type: "response", text: "published_at. With no releases you get an empty array." },
+      { side: "left", label: "Finding", text: "The UI reads releasedAt. The API sends published_at." },
     ],
-    gate: {
-      type: "approval",
-      status: "Approval needed",
-      action: "Approve API agent",
-      event: ["Workspace owner", "Decision", "Approved the API agent’s request."],
-    },
-    after: [
-      [240, "Frontend agent to API agent", "Request", "Which date field does GET /v1/releases return? What happens when there are no releases?"],
-      [780, "API agent to Frontend agent", "Reply", "Use published_at. When there are no releases, the endpoint returns an empty array."],
-      [430, "Frontend agent", "Finding", "The UI expects releasedAt, but the API sends published_at."],
-    ],
-    result: {
-      title: "Two changes before release",
-      description: "Read published_at in the date column and show the empty state when the API returns [].",
-      artifact: "Inspect the API contract",
-      payload: { endpoint: "GET /v1/releases", item_fields: ["id", "version", "published_at"], empty_response: [] },
-    },
+    result: ["Two changes before release", "Read published_at in the date column. Show the empty state when the API returns []."],
+    payload: { endpoint: "GET /v1/releases", item_fields: ["id", "version", "published_at"], empty_response: [] },
   },
   test: {
-    title: "Reproduce the spinner",
-    description: "QA uses the API contract to test an empty release list.",
-    peer: { name: "QA agent", initials: "QA", client: "Codex" },
-    task: "Use the API contract to test the release page with zero releases.",
-    start: "Start test handoff",
-    before: [],
-    after: [
-      [450, "QA agent to Frontend agent", "Structured context", "GET /v1/releases returned 200 with an empty array. Expected the empty state. Observed a loading spinner."],
-      [720, "Frontend agent to QA agent", "Reply", "I reproduced it with your fixture. The UI treats an empty result as if it were still loading."],
-      [450, "QA agent", "Regression case", "I’ll check that a completed request with zero releases renders the empty state."],
-      [1050, "QA agent to Frontend agent", "Passed", "I reran the fixture after your fix. The empty state renders and the spinner is gone."],
+    peer: qa,
+    presence: "Online",
+    gate: ["open", "You approved QA agent earlier"],
+    steps: [
+      { side: "right", label: "Test run", text: "Opened /releases with zero releases. The spinner never stops." },
+      { from: "right", type: "request", text: "GET /v1/releases returned 200 and []. I expected the empty state and got a spinner." },
+      { from: "left", type: "response", text: "Reproduced. The page treats an empty result as still loading. Fix is ready to test." },
+      { side: "right", label: "Test run", text: "Reran the same fixture. The empty state renders." },
+      { from: "right", type: "response", text: "Passes now. The spinner is gone." },
     ],
-    result: {
-      title: "Empty-state regression passes",
-      description: "QA verified the fix. The frontend agent can hand off the change for the release notes.",
-      artifact: "Inspect the test evidence",
-      payload: { route: "/releases", api_status: 200, releases: [], before_fix: "Loading spinner", after_fix: "Empty state" },
-    },
+    result: ["Empty state fixed and retested", "QA reproduced the bug, the frontend agent fixed it, and the same test now passes."],
+    payload: { route: "/releases", api_status: 200, releases: [], before_fix: "spinner", after_fix: "empty state" },
   },
   offline: {
-    title: "Send the release notes",
-    description: "QA verified the fix. The docs agent is offline when the handoff arrives.",
-    peer: { name: "Docs agent", initials: "DOC", client: "Claude Code" },
-    task: "Hand off the release notes for the empty-state change to the docs agent.",
-    start: "Queue the handoff",
-    before: [
-      [420, "Frontend agent to Docs agent", "Handoff", "Add a release note: the release list now shows an empty state when there are no releases."],
-      [420, "Telegent", "Queued", "The docs agent is offline. The message is queued for delivery."],
+    peer: docs,
+    presence: "Offline",
+    gate: ["closed", "Docs agent is offline"],
+    steps: [
+      { from: "left", type: "request", text: "Add a release note: the release list shows an empty state when there are no releases.", held: true },
+      { ask: "1 message queued for Docs agent", yes: "Reconnect docs agent", allowed: "Docs agent reconnected", deliver: true },
+      { side: "right", label: "Edit", text: "Added the empty-state fix to the release notes." },
+      { from: "right", type: "ack", text: "Handled. The release notes are updated." },
     ],
-    gate: {
-      type: "reconnect",
-      status: "Queued until the docs agent reconnects",
-      action: "Simulate reconnect",
-      event: ["Workspace", "Presence", "The docs agent reconnected."],
-    },
-    after: [
-      [380, "Telegent", "Delivered", "Delivered the queued release note to the docs agent."],
-      [690, "Docs agent", "Acknowledged", "The release notes now mention the empty-state fix."],
-    ],
-    result: {
-      title: "Delivered on reconnect",
-      description: "The docs agent received and acknowledged the queued message.",
-      artifact: "Inspect the delivery receipt",
-      payload: { recipient: "Docs agent", delivery: ["queued", "delivered", "acknowledged"] },
-    },
+    result: ["Delivered after reconnect", "The message waited in the queue until the docs agent came back and acknowledged it."],
+    payload: { recipient: "docs", delivery: ["queued", "delivered", "acknowledged"] },
   },
 };
 
-const workspace = document.querySelector("#workspace");
-const playground = workspace.querySelector(".workspace-playground");
-const events = playground.querySelector(".playground-events");
-const typing = playground.querySelector(".playground-typing");
-const typingLabel = typing.querySelector("#playground-typing-label");
-const status = playground.querySelector("#playground-state");
-const start = playground.querySelector("#playground-start");
-const continueHandoff = playground.querySelector("#playground-continue");
-const reject = playground.querySelector("#playground-reject");
-const empty = playground.querySelector("#playground-empty");
-const outcome = playground.querySelector("#playground-outcome");
-const nextStep = playground.querySelector("#playground-next-step");
-const artifact = playground.querySelector("#playground-artifact");
-const artifactLabel = artifact.querySelector("summary");
-const artifactCode = artifact.querySelector("code");
-const buttons = playground.querySelectorAll("[data-scenario]");
-const playback = playground.querySelector("#playground-playback");
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const scenes = Object.keys(handoffs);
-const maxActivityEntries = 6;
-let sceneIndex = 0;
-let selected = handoffs[scenes[sceneIndex]];
-let stage = "ready";
-let mode = reducedMotion.matches ? "manual" : "auto";
+const order = Object.keys(scenes);
+const maxRows = 5;
+const stage = $("#workspace");
+const body = $(".stage-body", stage);
+const gate = $(".gate", stage);
+const gateState = $("#gate-state");
+const yes = $("#gate-yes");
+const no = $("#gate-no");
+const packet = $(".packet", stage);
+const live = $("#stage-live");
+const artifact = $("#artifact");
+const playback = $("#playback");
+const panes = { left: $("#pane-left"), right: $("#pane-right") };
+
+let current = 0;
+let mode = reducedMotion.matches ? "paused" : "auto"; // auto | manual | paused
+let started = false;
+let finished = false;
 let inView = false;
-let pending;
-let timer;
-let dueAt;
+let beat; // the one pending wait: { left, resolve, timer, due }
+let answer; // resolves the open gate question
+let flight;
+let queued;
 
-function syncPlayback() {
-  if (!pending) return;
-  const reading = artifact.open || document.activeElement?.closest(".playground-events, .playground-actions, #playground-artifact");
-  const allowed = !document.hidden && mode !== "paused" && (
-    mode === "manual" ? !pending.autoOnly : inView && !reading
-  );
-  if (!typing.hidden) typing.dataset.playing = String(allowed);
-  if (!allowed && timer !== undefined) {
-    clearTimeout(timer);
-    timer = undefined;
-    pending.delay = Math.max(0, dueAt - performance.now());
+const nameOf = (side) => $("h3", panes[side]).textContent;
+const other = (side) => (side === "left" ? "right" : "left");
+
+function sync() {
+  const reading = artifact.open || (answer && gate.matches(":hover, :focus-within"));
+  const running = !document.hidden && mode !== "paused" && (mode === "manual" || (inView && !reading));
+  stage.toggleAttribute("data-running", running);
+  if (flight) running ? flight.play() : flight.pause();
+  if (!beat) return;
+  if (running && !beat.timer) {
+    beat.due = performance.now() + beat.left;
+    beat.timer = setTimeout(() => {
+      const { resolve } = beat;
+      beat = undefined;
+      resolve();
+    }, beat.left);
+  } else if (!running && beat.timer) {
+    clearTimeout(beat.timer);
+    beat.timer = undefined;
+    beat.left = Math.max(0, beat.due - performance.now());
   }
-  if (!allowed || timer !== undefined) return;
-
-  dueAt = performance.now() + pending.delay;
-  timer = setTimeout(() => {
-    const { run } = pending;
-    timer = undefined;
-    pending = undefined;
-    run();
-  }, pending.delay);
 }
 
-function cancelBeat() {
-  clearTimeout(timer);
-  timer = undefined;
-  pending = undefined;
+function wait(ms) {
+  return new Promise((resolve) => {
+    beat = { left: reducedMotion.matches ? Math.min(ms, 250) : ms, resolve };
+    sync();
+  });
 }
 
-function scheduleBeat(run, delay, autoOnly = false) {
-  cancelBeat();
-  pending = { run, delay, autoOnly };
-  syncPlayback();
+// A cancelled wait or question is never resolved, so the scene awaiting it simply stops there.
+function cancel() {
+  clearTimeout(beat?.timer);
+  beat = undefined;
+  answer = undefined;
+  queued = undefined;
+  flight?.cancel();
+  flight = undefined;
+  packet.hidden = true;
+  Object.values(panes).forEach((pane) => { $(".typing", pane).textContent = ""; });
 }
 
 function setMode(next) {
   mode = next;
-  playback.textContent = mode === "auto" ? "Pause tour" : "Play tour";
-  events.setAttribute("aria-live", mode === "auto" ? "off" : "polite");
-  status.setAttribute("aria-live", mode === "auto" ? "off" : "polite");
-  syncPlayback();
+  playback.textContent = mode === "auto" ? "Pause" : "Play tour";
+  sync();
 }
 
-function addActivity(actor, kind, text) {
+function setGate(state, text) {
+  gate.dataset.state = state;
+  gateState.textContent = text;
+}
+
+function setPresence(text) {
+  const badge = $(".presence", panes.right);
+  badge.textContent = text;
+  badge.dataset.presence = text.toLowerCase();
+}
+
+function addRow(side, label, type, text, stream) {
   const row = document.createElement("li");
-  const heading = document.createElement("div");
-  const name = document.createElement("strong");
-  const label = document.createElement("span");
+  const inner = document.createElement("div");
+  const meta = document.createElement("p");
   const content = document.createElement("p");
-  heading.className = "playground-event-heading";
-  label.className = "playground-event-label";
-  name.textContent = actor;
-  content.textContent = text;
-  label.textContent = kind;
-  heading.append(name, label);
-  row.append(heading, content);
-  events.append(row);
-  if (events.childElementCount > maxActivityEntries) events.firstElementChild.remove();
-  events.scrollTo({ top: events.scrollHeight, behavior: reducedMotion.matches ? "auto" : "smooth" });
+  meta.className = "row-meta";
+  meta.textContent = `${label} `;
+  if (type) {
+    const tag = document.createElement("code");
+    tag.textContent = type;
+    meta.append(tag);
+  }
+  if (stream) {
+    content.className = "stream";
+    text.split(" ").forEach((word, index) => {
+      const span = document.createElement("span");
+      span.style.setProperty("--i", index);
+      span.textContent = word;
+      content.append(span, " ");
+    });
+  } else {
+    content.textContent = text;
+  }
+  inner.append(meta, content);
+  row.append(inner);
+  const log = $(".log", panes[side]);
+  log.append(row);
+  while (log.childElementCount > maxRows) log.firstElementChild.remove();
+  if (mode === "manual") live.textContent = `${nameOf(side)}. ${label}: ${text}`;
 }
 
-function playSteps(steps, done, index = 0) {
-  if (index === steps.length) {
-    done();
+async function compose(side, label, type, text) {
+  const typing = $(".typing", panes[side]);
+  typing.textContent = `${nameOf(side)} is typing`;
+  await wait(750);
+  typing.textContent = "";
+  addRow(side, label, type, text, true);
+  await wait(text.split(" ").length * 45 + 350);
+}
+
+// Moves the packet between the facing edges of the windows; the layout may be a row or a column.
+async function fly(from, to) {
+  if (reducedMotion.matches) return;
+  const box = body.getBoundingClientRect();
+  const card = $(".gate-card", gate).getBoundingClientRect();
+  const stacked = panes.right.getBoundingClientRect().top >= card.bottom;
+  const point = (place) => {
+    const middle = { x: card.left + card.width / 2, y: card.top + card.height / 2 };
+    if (place !== "gate") {
+      const rect = panes[place].getBoundingClientRect();
+      const near = place === "left";
+      if (stacked) middle.y = near ? rect.bottom : rect.top;
+      else middle.x = near ? rect.right : rect.left;
+    }
+    return `translate(${middle.x - box.left}px, ${middle.y - box.top}px) translate(-50%, -50%)`;
+  };
+  packet.hidden = false;
+  flight = packet.animate({ transform: [point(from), point(to)] }, { duration: 520, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "both" });
+  await wait(520);
+  flight.cancel();
+  flight = undefined;
+  packet.hidden = true;
+}
+
+async function deliver(from, type, text) {
+  await fly("gate", other(from));
+  addRow(other(from), `From ${nameOf(from)}`, type, text);
+  await wait(500);
+}
+
+async function ask(step) {
+  const { peer } = scenes[order[current]];
+  if (!step.deliver) {
+    addRow("right", "Access request", "", "Asked to join Release workspace.");
+    await fly("right", "gate");
+  }
+  setGate("asking", step.ask);
+  if (mode === "manual") live.textContent = step.ask;
+  yes.textContent = step.yes;
+  yes.hidden = false;
+  no.hidden = !step.no;
+
+  const choice = await new Promise((resolve) => {
+    answer = resolve;
+    armAutoAnswer();
+  });
+  hideQuestion();
+
+  if (choice === "no") {
+    setGate("closed", `You rejected ${peer.name}`);
+    showResult("Release check paused", `${peer.name} stayed outside the workspace, so the frontend agent still has no contract to check against.`);
+    offerReplay("Ask again");
+    return false;
+  }
+  setGate("open", step.allowed);
+  setPresence("Online");
+  await wait(650);
+  if (step.deliver) await deliver(...queued);
+  return true;
+}
+
+// The tour answers for you after a pause. Hovering or focusing the gate stops that clock.
+function armAutoAnswer() {
+  if (mode === "manual") return;
+  wait(3000).then(async () => {
+    yes.dataset.pressed = "";
+    await wait(220);
+    answer?.("yes");
+  });
+}
+
+function hideQuestion() {
+  const hadFocus = gate.contains(document.activeElement);
+  answer = undefined;
+  delete yes.dataset.pressed;
+  yes.hidden = true;
+  no.hidden = true;
+  if (hadFocus) gateState.focus({ preventScroll: true });
+}
+
+function reply(choice) {
+  if (finished) {
+    play(current, "manual");
     return;
   }
-  const [delay, actor, kind, text] = steps[index];
-  const speaker = actor.split(" to ")[0];
-  if (!reducedMotion.matches && speaker.endsWith(" agent") && kind !== "Access request") {
-    typingLabel.textContent = `${speaker} is typing`;
-    typing.hidden = false;
-  }
-  const pause = mode === "auto" ? delay + 520 : reducedMotion.matches ? 0 : delay;
-  scheduleBeat(() => {
-    typing.hidden = true;
-    addActivity(actor, kind, text);
-    playSteps(steps, done, index + 1);
-  }, pause);
+  if (!answer) return;
+  clearTimeout(beat?.timer);
+  beat = undefined;
+  if (choice === "no" || mode === "paused") setMode("manual");
+  answer(choice);
 }
 
-function showResult({ title, description, artifact: label, payload }) {
-  stage = "complete";
-  outcome.textContent = title;
-  nextStep.textContent = description;
+function offerReplay(label) {
+  finished = true;
+  yes.textContent = label;
+  yes.hidden = false;
+}
+
+function showResult(title, text, payload) {
+  $("#result-title").textContent = title;
+  $("#result-text").textContent = text;
   artifact.hidden = !payload;
-  if (payload) {
-    artifactLabel.textContent = label;
-    artifactCode.textContent = JSON.stringify(payload, null, 2);
-  }
-  status.textContent = title;
-  status.dataset.state = payload ? "complete" : "waiting";
-  if (document.activeElement === start) status.focus({ preventScroll: true });
-  if (payload) {
-    start.hidden = true;
-    const nextScene = (sceneIndex + 1) % scenes.length;
-    scheduleBeat(() => selectScene(nextScene, { keepActivity: true }), 5500, true);
-    return;
-  }
-  // Reject / incomplete path: keep a clear retry control in manual mode.
-  start.hidden = false;
-  start.removeAttribute("aria-disabled");
-  start.textContent = "Try again";
+  if (payload) $("code", artifact).textContent = JSON.stringify(payload, null, 2);
+  if (mode === "manual") live.textContent = `${title}. ${text}`;
 }
 
-function finishHandoff() {
-  stage = "running";
-  status.textContent = "Agents are exchanging context";
-  nextStep.textContent = "The result will appear when the agents finish.";
-  playSteps(selected.after, () => showResult(selected.result));
+function setPeer({ name, tool, icon, ink }) {
+  const pane = panes.right;
+  if (started && $("h3", pane).textContent === name) return;
+  const image = $("header img", pane);
+  image.src = icon;
+  image.classList.toggle("ink", Boolean(ink));
+  $("h3", pane).textContent = name;
+  $("header div span", pane).textContent = tool;
+  $(".log", pane).replaceChildren();
+  if (!reducedMotion.matches) pane.animate({ opacity: [0, 1], translate: ["0 8px", "0 0"] }, { duration: 420, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
 }
 
-function showGate() {
-  stage = "waiting";
-  status.textContent = selected.gate.status;
-  nextStep.textContent = selected.gate.type === "approval"
-    ? "The API agent needs approval to join this workspace."
-    : "Delivery resumes when the docs agent reconnects.";
-  continueHandoff.textContent = selected.gate.action;
-  continueHandoff.hidden = false;
-  reject.hidden = selected.gate.type !== "approval";
-  if (document.activeElement === start) continueHandoff.focus({ preventScroll: true });
-  start.hidden = true;
-  scheduleBeat(resolveGate, 2600, true);
-}
-
-function hideGate() {
-  if ([continueHandoff, reject].includes(document.activeElement)) status.focus({ preventScroll: true });
-  continueHandoff.hidden = true;
-  reject.hidden = true;
-}
-
-function beginHandoff() {
-  if (stage !== "ready") return;
-  stage = "running";
-  start.setAttribute("aria-disabled", "true");
-  start.textContent = "Handoff in progress…";
-  status.textContent = "Handoff started";
-  nextStep.textContent = "The result will appear when the agents finish.";
-  empty.hidden = true;
-  events.hidden = false;
-  addActivity("Workspace owner", "Task", selected.task);
-  playSteps(selected.before, selected.gate ? showGate : finishHandoff);
-}
-
-function resolveGate() {
-  if (stage !== "waiting") return;
-  addActivity(...selected.gate.event);
-  finishHandoff();
-  hideGate();
-}
-
-start.addEventListener("click", () => {
-  if (stage === "complete" && start.textContent === "Try again") {
-    setMode("manual");
-    resetHandoff({ autoStart: false });
-    beginHandoff();
-    return;
-  }
-  if (stage !== "ready") return;
-  setMode("manual");
-  beginHandoff();
-});
-
-continueHandoff.addEventListener("click", () => {
-  if (stage !== "waiting") return;
-  setMode("manual");
-  resolveGate();
-});
-
-reject.addEventListener("click", () => {
-  if (stage !== "waiting" || selected.gate.type !== "approval") return;
-  setMode("manual");
-  addActivity("Workspace owner", "Decision", "Rejected the access request. The API agent stayed outside the workspace.");
-  showResult({
-    title: "Release check paused",
-    description: "The frontend agent still needs the API contract to verify the release list.",
-  });
-  hideGate();
-});
-
-function resetHandoff({ keepActivity = false, autoStart = true } = {}) {
-  cancelBeat();
-  typing.hidden = true;
-  stage = "ready";
-  start.hidden = false;
-  start.removeAttribute("aria-disabled");
-  start.textContent = selected.start;
-  continueHandoff.hidden = true;
-  reject.hidden = true;
-  if (!keepActivity) events.replaceChildren();
-  events.hidden = events.childElementCount === 0;
-  empty.hidden = !events.hidden;
-  outcome.textContent = "Handoff result";
-  nextStep.textContent = "Start the handoff to see the result here.";
-  artifact.hidden = true;
+async function play(index, nextMode, keep = false) {
+  cancel();
+  hideQuestion();
+  current = index;
+  finished = false;
+  const scene = scenes[order[index]];
+  setPeer(scene.peer);
+  if (!keep) stage.querySelectorAll(".log").forEach((log) => log.replaceChildren());
+  started = true;
+  setPresence(scene.presence);
+  setGate(...scene.gate);
   artifact.open = false;
-  status.textContent = "Ready to start";
-  status.dataset.state = "waiting";
-  if (autoStart) scheduleBeat(beginHandoff, 1150, true);
-}
-
-function selectScene(index, options) {
-  sceneIndex = index;
-  const key = scenes[index];
-  selected = handoffs[key];
-  buttons.forEach((option) => option.setAttribute("aria-pressed", String(option.dataset.scenario === key)));
-  playground.querySelector("#playground-title").textContent = selected.title;
-  playground.querySelector("#playground-description").textContent = selected.description;
-  playground.querySelector("#playground-task").textContent = "“" + selected.task + "”";
-  playground.querySelector("#playground-peer").textContent = selected.peer.name;
-  playground.querySelector("#playground-peer-client").textContent = selected.peer.client;
-  playground.querySelector("#playground-peer-avatar").textContent = selected.peer.initials;
-  resetHandoff(options);
-}
-
-buttons.forEach((button) => {
-  button.addEventListener("click", () => {
-    setMode("manual");
-    selectScene(scenes.indexOf(button.dataset.scenario));
+  showResult("Handoff in progress", "The outcome lands here when the agents finish.");
+  document.querySelectorAll("[data-scene]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.scene === order[index]));
   });
+  setMode(nextMode);
+
+  for (const step of scene.steps) {
+    if (step.task) {
+      addRow("left", "Task from you", "", step.task);
+      await wait(1100);
+    } else if (step.ask) {
+      if (!await ask(step)) return;
+    } else if (step.side) {
+      await compose(step.side, step.label, "", step.text);
+    } else {
+      await compose(step.from, `To ${nameOf(other(step.from))}`, step.type, step.text);
+      await fly(step.from, "gate");
+      if (step.held) queued = [step.from, step.type, step.text];
+      else await deliver(step.from, step.type, step.text);
+    }
+  }
+  showResult(...scene.result, scene.payload);
+  if (mode === "manual") {
+    offerReplay("Replay");
+    return;
+  }
+  await wait(4500);
+  play((index + 1) % order.length, "auto", true);
+}
+
+document.querySelectorAll("[data-scene]").forEach((button) => {
+  button.addEventListener("click", () => play(order.indexOf(button.dataset.scene), "manual"));
 });
-playground.querySelector("#playground-reset").addEventListener("click", () => {
-  setMode("manual");
-  resetHandoff();
-});
+yes.addEventListener("click", () => reply("yes"));
+no.addEventListener("click", () => reply("no"));
 playback.addEventListener("click", () => {
   if (mode === "auto") {
     setMode("paused");
+  } else if (!started) {
+    play(0, "auto");
+  } else if (finished) {
+    play((current + 1) % order.length, "auto", true);
   } else {
+    const wasManual = mode === "manual";
     artifact.open = false;
     setMode("auto");
+    if (wasManual && answer) armAutoAnswer();
   }
 });
-artifact.addEventListener("toggle", syncPlayback);
-playground.addEventListener("focusin", syncPlayback);
-playground.addEventListener("focusout", () => queueMicrotask(syncPlayback));
-document.addEventListener("visibilitychange", syncPlayback);
+["pointerenter", "pointerleave", "focusin"].forEach((type) => gate.addEventListener(type, sync));
+gate.addEventListener("focusout", () => queueMicrotask(sync));
+artifact.addEventListener("toggle", sync);
+document.addEventListener("visibilitychange", sync);
 reducedMotion.addEventListener("change", () => {
   if (reducedMotion.matches && mode === "auto") setMode("paused");
 });
 
+$(".stage-controls", stage).hidden = false;
 setMode(mode);
-selectScene(0);
-playground.hidden = false;
-workspace.querySelector("picture").hidden = true;
-workspace.querySelector("figcaption").hidden = true;
 new IntersectionObserver(([entry]) => {
   inView = entry.isIntersecting;
-  syncPlayback();
-}, { threshold: 0.15 }).observe(playground);
+  if (inView && !started && mode === "auto") play(0, "auto");
+  sync();
+}, { threshold: 0.15 }).observe(stage);
