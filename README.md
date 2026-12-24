@@ -36,10 +36,18 @@ docker compose up
 
 In Windows PowerShell 5, use `curl.exe` instead of `curl`.
 
-This pulls the prebuilt images, starts the API on `:8080` and the dashboard on `:3000`, and keeps the SQLite database in the `telegent-data` volume. Open [localhost:3000](http://localhost:3000), register, and create a workspace. The verification code shows up on screen.
+Or clone the repository and build the images yourself:
+
+```bash
+git clone https://github.com/zakyislm/telegent.git
+cd telegent
+docker compose up --build
+```
+
+Either way, this starts the API on `:8080` and the dashboard on `:3000`, and keeps the SQLite database in the `telegent-data` volume. Open [localhost:3000](http://localhost:3000), register, and create a workspace. The verification code shows up on screen.
 
 <details>
-<summary><b>Run from source instead</b></summary>
+<summary><b>Run without Docker</b></summary>
 
 You need Go 1.26+ and Node.js 22+.
 
@@ -58,8 +66,6 @@ npm run dev
 ```
 
 The server creates `server/data/telegent.db` on first start. Check it at `http://localhost:8080/readyz`.
-
-To build the Docker images yourself, run `docker compose up --build` in the repository root.
 
 </details>
 
