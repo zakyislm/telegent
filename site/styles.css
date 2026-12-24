@@ -29,9 +29,10 @@
   --muted-foreground: oklch(0.48 0.01 260);
   --border: oklch(0.895 0.003 260);
   --success: oklch(0.47 0.12 155);
-  --signal: oklch(0.85 0.165 88);
-  --signal-soft: oklch(0.95 0.06 92);
-  --ink: oklch(0.2 0.005 260);
+  --ground: oklch(0.93 0.002 260);
+  --panel: oklch(0.2 0.005 260);
+  --on-panel: oklch(0.985 0 0);
+  --liquid: 0.34;
   --radius: 0.5rem;
   --radius-panel: 1rem;
   --gutter: clamp(1.25rem, 4vw, 3rem);
@@ -54,8 +55,9 @@
     --muted-foreground: oklch(0.7 0.01 260);
     --border: oklch(1 0 0 / 12%);
     --success: oklch(0.78 0.14 155);
-    --signal: oklch(0.82 0.16 88);
-    --signal-soft: oklch(0.3 0.045 88);
+    --ground: oklch(0.25 0.004 260);
+    --panel: oklch(0.27 0.004 260);
+    --liquid: 0.28;
   }
 
   .ink {
@@ -220,7 +222,7 @@ h3 {
 
 .button-ink:hover,
 .button-ink[data-pressed] {
-  background: color-mix(in oklch, var(--primary) 84%, var(--background));
+  background: color-mix(in oklch, var(--primary) 84%, var(--primary-foreground));
 }
 
 .button-line {
@@ -242,13 +244,119 @@ h3 {
   }
 }
 
-/* The yellow ground is the same in both themes, so its controls stay ink. */
-.hero-copy,
+/* Near-black ground in both themes, so its controls stay white. */
+.by-telegent,
 .close {
-  --primary: var(--ink);
-  --primary-foreground: oklch(0.985 0 0);
-  --background: var(--signal);
-  color: var(--ink);
+  --liquid: 0.3;
+  background: var(--panel);
+  color: var(--on-panel);
+}
+
+.close {
+  --primary: var(--on-panel);
+  --primary-foreground: var(--panel);
+}
+
+/* Liquid shapes, pre-rendered in grey with alpha. They swell into place and stay behind the content. */
+
+.hero,
+.by-telegent,
+.film,
+.close {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+
+/* Clip sideways only, so the demo keeps its shadow. */
+.hero {
+  overflow-y: visible;
+}
+
+.hero::before,
+.hero::after,
+.by-telegent::before,
+.film::before,
+.close::before {
+  position: absolute;
+  z-index: -1;
+  width: var(--size);
+  aspect-ratio: 944 / 554;
+  background: url("./images/liquid-a.webp") center / contain no-repeat;
+  opacity: var(--liquid);
+  rotate: var(--turn, 0deg);
+  content: "";
+  pointer-events: none;
+}
+
+.hero::before {
+  --size: clamp(30rem, 58vw, 60rem);
+  top: 1.5rem;
+  right: max(-10rem, -12vw);
+}
+
+.hero::after,
+.steps > :nth-child(even) .film::before {
+  aspect-ratio: 505 / 545;
+  background-image: url("./images/liquid-b.webp");
+}
+
+.hero::after {
+  --size: clamp(16rem, 27vw, 26rem);
+  bottom: 2rem;
+  left: max(-7rem, -8vw);
+}
+
+.by-telegent::before {
+  --size: 34rem;
+  --turn: -14deg;
+  right: -9rem;
+  bottom: -3rem;
+}
+
+.film::before {
+  --size: 32rem;
+  --turn: 8deg;
+  top: -1rem;
+  left: calc(50% - 15rem);
+}
+
+.close::before {
+  --size: clamp(30rem, 62vw, 62rem);
+  --turn: 6deg;
+  top: 0;
+  right: max(-8rem, -8vw);
+}
+
+@media (max-width: 560px) {
+  .hero::before {
+    --size: 27rem;
+    right: -13.5rem;
+  }
+}
+
+@keyframes swell {
+  from {
+    scale: 0.72;
+    rotate: calc(var(--turn, 0deg) - 10deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero::before,
+  .hero::after {
+    animation: swell 1400ms var(--ease-out);
+  }
+
+  @supports (animation-timeline: view()) {
+    .by-telegent::before,
+    .film::before,
+    .close::before {
+      animation: swell linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 55%;
+    }
+  }
 }
 
 /* Header */
@@ -310,7 +418,6 @@ h3 {
 
 .hero {
   padding-top: clamp(8rem, 14vh, 10rem);
-  background: linear-gradient(var(--signal) calc(100% - 11rem), var(--background) 0);
 }
 
 .hero-copy {
@@ -462,8 +569,8 @@ h3 {
 }
 
 .presence[data-presence="pending"] {
-  background: var(--signal);
-  color: var(--ink);
+  background: var(--foreground);
+  color: var(--background);
 }
 
 .log {
@@ -578,12 +685,15 @@ h3 {
 }
 
 .gate[data-state="asking"] .gate-card {
-  --primary: var(--ink);
-  --primary-foreground: oklch(0.985 0 0);
-  --background: var(--signal);
+  --primary: var(--background);
+  --primary-foreground: var(--foreground);
   border-color: transparent;
-  background: var(--signal);
-  color: var(--ink);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.gate[data-state="asking"] .gate-card img {
+  filter: invert(1);
 }
 
 .wire {
@@ -614,12 +724,12 @@ h3 {
   z-index: 1;
   width: 1.9rem;
   height: 1.35rem;
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--foreground);
   border-radius: 0.25rem;
   background:
-    linear-gradient(to top right, transparent calc(50% - 1px), var(--ink) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 1px)) right top / 50% 60% no-repeat,
-    linear-gradient(to top left, transparent calc(50% - 1px), var(--ink) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 1px)) left top / 50% 60% no-repeat,
-    var(--signal);
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--foreground) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 1px)) right top / 50% 60% no-repeat,
+    linear-gradient(to top left, transparent calc(50% - 1px), var(--foreground) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 1px)) left top / 50% 60% no-repeat,
+    var(--card);
 }
 
 .stage-result {
@@ -685,14 +795,15 @@ h3 {
 .by-telegent {
   padding: clamp(1.25rem, 3vw, 2rem);
   border-radius: var(--radius-panel);
+}
+
+.by-hand {
   background: var(--muted);
 }
 
 .by-telegent {
   display: flex;
   flex-direction: column;
-  background: var(--signal);
-  color: var(--ink);
 }
 
 .compare ol {
@@ -793,12 +904,12 @@ h3 {
   padding: 1.25rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
-  background: var(--signal-soft);
+  background: var(--ground);
   overflow: hidden;
 }
 
-.film-signal {
-  background: var(--signal);
+.film-panel {
+  background: var(--panel);
 }
 
 .film .card {
@@ -916,8 +1027,8 @@ h3 {
 .reply {
   padding: 0.45rem 0.75rem;
   border-radius: var(--radius);
-  background: var(--signal);
-  color: var(--ink);
+  background: var(--foreground);
+  color: var(--background);
   font-weight: 540;
 }
 
@@ -937,7 +1048,7 @@ h3 {
   width: 0.7rem;
   height: 0.7rem;
   border-radius: 50%;
-  background: var(--signal);
+  background: var(--muted-foreground);
   content: "";
 }
 
@@ -989,7 +1100,7 @@ h3 {
   margin-top: clamp(2rem, 4vw, 3rem);
   padding: clamp(0.6rem, 2.5vw, 2rem);
   border-radius: var(--radius-panel);
-  background: var(--signal);
+  background: var(--ground);
 }
 
 .dashboard img {
@@ -1078,7 +1189,7 @@ h3 {
 }
 
 .tab-list button[aria-selected="true"] {
-  border-block-end-color: var(--signal);
+  border-block-end-color: var(--foreground);
 }
 
 .tab-list button:focus-visible,
@@ -1176,7 +1287,6 @@ h3 {
 
 .close {
   padding-block: var(--section);
-  background: var(--signal);
 }
 
 .close h2 {
